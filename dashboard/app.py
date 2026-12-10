@@ -7,10 +7,13 @@ moving a slider only re-runs fusion, Louvain and scoring.
 
 from __future__ import annotations
 
+import json
 import os
+from html import escape as esc
 from pathlib import Path
 from typing import Any
 
+import networkx as nx
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -19,7 +22,9 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from swarmtrace.config import Config, load_config, with_overrides
-from swarmtrace.evaluate import evaluate
+from swarmtrace.evaluate import evaluate, stable_tau_range, tau_sweep
+from swarmtrace.explain import explain_account, links_frame
+from swarmtrace.export import annotated_graph, briefing_markdown
 from swarmtrace.generate import generate_to_dir
 from swarmtrace.io import read_dataset
 from swarmtrace.pipeline import DetectionResult, detect
@@ -116,7 +121,10 @@ def run_evaluation(path: str, mtime: float, params: tuple[float, ...]) -> dict[s
     """Metrics and ablation for one slider setting (needs ground truth)."""
     ds = load_data(path, mtime)
     result = run_detection(path, mtime, params)
-    return evaluate(ds, make_config(*params), result=result, with_ablation=True)
+    cfg = make_config(*params)
+    metrics = evaluate(ds, cfg, result=result, with_ablation=True, with_sweep=False)
+    metrics["tau_sweep"] = tau_sweep(result, cfg, ds.ground_truth)
+    return metrics
 
 
 def style_fig(fig: go.Figure, height: int = 320) -> go.Figure:
@@ -179,7 +187,7 @@ st.caption(
     "Coordination signals → fused account graph → Louvain clusters → scored, explained "
     "evidence cards. All accounts, places and organisations are fictional."
 )
-tabs = st.tabs(["Overview", "Network", "Clusters", "Timeline", "Evaluation"])
+tabs = st.tabs(["Overview", "Network", "Clusters", "Investigate", "Timeline", "Evaluation"])
 
 # --------------------------------------------------------------------------- overview
 with tabs[0]:
@@ -290,6 +298,27 @@ accounts = ds.accounts.set_index("account_id")
 with tabs[2]:
     if not result.cards:
         st.info("No flagged clusters at the current settings.")
+    else:
+        d1, d2, d3, _ = st.columns([1.2, 1.2, 1.2, 1.4])
+        cfg_now = make_config(*params)
+        d1.download_button(
+            "⬇ Analyst briefing (.md)",
+            briefing_markdown(result, ds, cfg_now, metrics, data_path),
+            file_name="swarmtrace_briefing.md",
+            mime="text/markdown",
+        )
+        d2.download_button(
+            "⬇ Evidence cards (.json)",
+            json.dumps([c.to_dict() for c in result.cards], indent=2, ensure_ascii=False),
+            file_name="evidence_cards.json",
+            mime="application/json",
+        )
+        d3.download_button(
+            "⬇ Graph for Gephi (.gexf)",
+            "\n".join(nx.generate_gexf(annotated_graph(result, ds))),
+            file_name="swarmtrace_graph.gexf",
+            mime="application/xml",
+        )
     for i, card in enumerate(result.cards):
         color = colors.get(card.cluster_id, UNFLAGGED_COLOR)
         with st.expander(
@@ -298,13 +327,14 @@ with tabs[2]:
             expanded=i == 0,
         ):
             st.markdown(
-                f"<div style='border-left:4px solid {color};padding-left:12px'>{card.summary}"
+                f"<div style='border-left:4px solid {color};padding-left:12px'>{esc(card.summary)}"
                 "</div>",
                 unsafe_allow_html=True,
             )
             for s in card.top_signals:
                 st.markdown(
-                    f"<span class='ev-tag'>{s.signal}</span>{s.headline}", unsafe_allow_html=True
+                    f"<span class='ev-tag'>{s.signal}</span>{esc(s.headline)}",
+                    unsafe_allow_html=True,
                 )
             c1, c2 = st.columns(2)
             members = set(card.members)
@@ -360,15 +390,108 @@ with tabs[2]:
                 st.markdown("**Example posts**")
                 for p in card.example_posts:
                     st.markdown(
-                        f"<div class='post'>{p['text']}<br><small>{p['account_id']} · "
+                        f"<div class='post'>{esc(p['text'])}<br><small>{esc(p['account_id'])} · "
                         f"{p['timestamp']} · {p['post_id']}</small></div>",
                         unsafe_allow_html=True,
                     )
             st.markdown("**Members**")
             st.code(", ".join(card.members), language=None)
 
-# --------------------------------------------------------------------------- timeline
+# --------------------------------------------------------------------------- investigate
 with tabs[3]:
+    st.caption(
+        "Start from a single account: which cluster it sits in, its strongest links with "
+        "per-signal contributions, and its profile indicators. Flagged accounts are listed first."
+    )
+    flagged_sorted = sorted(result.flagged_accounts)
+    rest_sorted = sorted(set(ds.accounts["account_id"]) - result.flagged_accounts)
+    usernames = accounts["username"].to_dict()
+    options = flagged_sorted + rest_sorted
+    chosen = st.selectbox(
+        "Account",
+        options,
+        index=0,
+        format_func=lambda a: (
+            f"{a} · @{usernames.get(a, '?')}"
+            + ("  ⚑ flagged" if a in result.flagged_accounts else "")
+        ),
+    )
+    exp = explain_account(chosen, ds, result, make_config(*params), top_k=12)
+    accent = colors.get(exp.cluster_id, UNFLAGGED_COLOR) if exp.cluster_flagged else "#7a7f86"
+    st.markdown(
+        f"<div style='border-left:4px solid {accent};padding:6px 14px;background:#1a1d23;"
+        f"border-radius:6px'>{esc(exp.summary)}</div>",
+        unsafe_allow_html=True,
+    )
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Cluster", "—" if exp.cluster_id is None else f"{exp.cluster_id}")
+    m2.metric("Status", "Flagged" if exp.cluster_flagged else "Not flagged")
+    m3.metric("Profile suspicion", f"{exp.profile_score:.2f}")
+    m4.metric("Posts / reposts", f"{exp.posts} / {exp.reposts}")
+    left, right = st.columns([2, 3])
+    with left:
+        comp = pd.DataFrame(
+            {
+                "component": [k.replace("_", " ") for k in exp.profile_components],
+                "value": list(exp.profile_components.values()),
+            }
+        )
+        fig = px.bar(
+            comp,
+            x="value",
+            y="component",
+            orientation="h",
+            range_x=[0, 1.05],
+            title="Profile components",
+            text="value",
+        )
+        fig.update_traces(
+            marker_color="#338ced",
+            texttemplate="%{x:.2f}",
+            textposition="outside",
+            textfont_color=INK,
+            hovertemplate="%{y}: %{x:.2f}<extra></extra>",
+        )
+        fig.update_yaxes(title="", autorange="reversed")
+        fig.update_xaxes(title="")
+        st.plotly_chart(style_fig(fig, 300), use_container_width=True)
+    with right:
+        acts = posts[posts["account_id"] == chosen].copy()
+        acts["kind"] = np.where(acts["repost_of"] != "", "Repost", "Post")
+        acts["time"] = pd.to_datetime(acts["ts"], unit="s", utc=True)
+        fig = px.scatter(
+            acts,
+            x="time",
+            y="kind",
+            color="kind",
+            title="Activity",
+            color_discrete_map={"Post": "#338ced", "Repost": "#e76624"},
+            hover_data={"text": True, "kind": False, "time": "|%d %b %H:%M:%S"},
+        )
+        fig.update_traces(marker={"size": 10, "line": {"width": 2, "color": "#0f1115"}})
+        fig.update_layout(legend_title_text="")
+        fig.update_yaxes(title="")
+        fig.update_xaxes(title="")
+        st.plotly_chart(style_fig(fig, 300), use_container_width=True)
+    st.markdown(f"**Strongest links** ({exp.n_links} accounts share at least one signal)")
+    lf = links_frame(exp)
+    if lf.empty:
+        st.caption("No signal links.")
+    else:
+        st.dataframe(
+            lf,
+            hide_index=True,
+            use_container_width=True,
+            column_config={
+                "fused": st.column_config.ProgressColumn(
+                    "fused", min_value=0, max_value=1, format="%.2f"
+                ),
+                "in_graph": st.column_config.CheckboxColumn("in graph"),
+            },
+        )
+
+# --------------------------------------------------------------------------- timeline
+with tabs[4]:
     st.caption(
         "Hourly activity per account (UTC). Rows are grouped by flagged cluster; a seeded random "
         "sample of unflagged accounts is shown at the bottom for contrast."
@@ -425,7 +548,7 @@ with tabs[3]:
         )
 
 # --------------------------------------------------------------------------- evaluation
-with tabs[4]:
+with tabs[5]:
     if not metrics:
         st.info("This dataset has no ground_truth.csv, so it cannot be evaluated.")
     else:
@@ -473,6 +596,45 @@ with tabs[4]:
                 hide_index=True,
                 use_container_width=True,
             )
+        sw = pd.DataFrame(metrics["tau_sweep"])
+        lo, hi = stable_tau_range(metrics["tau_sweep"])
+        long = sw.melt(
+            id_vars="value",
+            value_vars=["precision", "recall", "f1"],
+            var_name="metric",
+            value_name="score",
+        )
+        fig = px.line(
+            long,
+            x="value",
+            y="score",
+            color="metric",
+            color_discrete_map={"precision": "#338ced", "recall": "#e76624", "f1": "#00a888"},
+            title="Threshold sensitivity: metrics as the cluster-score threshold τ moves",
+            labels={"value": "τ (cluster-score threshold)", "score": ""},
+        )
+        fig.update_traces(line={"width": 2}, hovertemplate="τ %{x:.2f}: %{y:.3f}")
+        fig.add_vrect(
+            x0=lo,
+            x1=hi,
+            fillcolor="#00a888",
+            opacity=0.08,
+            line_width=0,
+            annotation_text="F1 within 0.01 of best",
+            annotation_position="bottom left",
+            annotation_font_color=MUTED,
+        )
+        fig.add_vline(
+            x=tau,
+            line_dash="dot",
+            line_color=INK,
+            annotation_text=f"current τ = {tau:.2f}",
+            annotation_position="top right",
+            annotation_font_color=INK,
+        )
+        fig.update_layout(legend_title_text="", hovermode="x unified")
+        fig.update_yaxes(range=[0, 1.05])
+        st.plotly_chart(style_fig(fig, 340), use_container_width=True)
         st.markdown(
             "**Ablation** (signals computed once; fusion, clustering and scoring "
             "re-run per variant)"

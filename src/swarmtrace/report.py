@@ -6,7 +6,6 @@ pyvis's optional Bootstrap CDN tags, so ``report.html`` opens offline with no ex
 
 from __future__ import annotations
 
-import html
 import re
 import tempfile
 from datetime import UTC, datetime
@@ -163,7 +162,8 @@ def network_html(
 
 
 _TEMPLATE = Template(
-    r"""<!DOCTYPE html>
+    autoescape=True,
+    source=r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -323,7 +323,7 @@ _TEMPLATE = Template(
   All accounts, places and organisations in this dataset are fictional.</footer>
 </body>
 </html>
-"""
+""",
 )
 
 
@@ -370,7 +370,7 @@ def render_report(
         generated=datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M UTC"),
         version=__version__,
         kpis=kpis,
-        graph_srcdoc=html.escape(graph_doc, quote=True),
+        graph_srcdoc=graph_doc,  # autoescape encodes it once for the srcdoc attribute
         legend=legend,
         grey=UNFLAGGED_COLOR,
         top_k=top_k,
