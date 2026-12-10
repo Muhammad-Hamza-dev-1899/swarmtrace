@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -15,13 +16,17 @@ from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeEl
 from rich.table import Table
 
 from swarmtrace import __version__
+from swarmtrace.benchmark import HELD_OUT_SEEDS, run_benchmark, summarize, write_benchmark
 from swarmtrace.config import Config, load_config
+from swarmtrace.evaluate import edge_threshold_sweep, stable_tau_range, sweep_markdown, tau_sweep
 from swarmtrace.evaluate import evaluate as run_evaluation
+from swarmtrace.explain import explain_account
+from swarmtrace.export import GRAPH_FORMATS, export_graph, write_briefing
 from swarmtrace.generate import generate_to_dir
-from swarmtrace.io import read_dataset, read_json
+from swarmtrace.io import read_dataset, read_json, write_json
 from swarmtrace.pipeline import DetectionResult, detect, save_detection
 from swarmtrace.report import render_report
-from swarmtrace.schema import Dataset
+from swarmtrace.schema import Dataset, check_dataset
 
 app = typer.Typer(
     name="swarmtrace",
@@ -187,13 +192,16 @@ def evaluate(
     out: OutOpt = Path("out"),
     config: ConfigOpt = None,
     ablation: Annotated[bool, typer.Option(help="Also run the ablation study.")] = True,
+    sweep: Annotated[bool, typer.Option(help="Also run the threshold sweeps.")] = True,
 ) -> None:
     """Evaluate detection against ground truth (P/R/F1, per-campaign recall, ablation)."""
     cfg = _load_cfg(config)
     ds = read_dataset(data)
     result = _detect(ds, cfg)
-    with console.status("Evaluating and running ablation..."):
-        metrics = run_evaluation(ds, cfg, out_dir=out, result=result, with_ablation=ablation)
+    with console.status("Evaluating, running ablation and sweeps..."):
+        metrics = run_evaluation(
+            ds, cfg, out_dir=out, result=result, with_ablation=ablation, with_sweep=sweep
+        )
     console.print(_metrics_table(metrics))
     console.print(
         f"[green]✓[/green] wrote {out / 'metrics.json'}"
@@ -247,13 +255,211 @@ def run_all(
             data_dir=data,
             tau=cfg.scoring.tau,
         )
+        write_briefing(result, ds, cfg, out / "evidence_cards.md", metrics, data_dir=data)
+        export_graph(result, ds, out / "graph.gexf", "gexf")
     console.print(_detection_table(result))
     console.print(_metrics_table(metrics))
     elapsed = time.perf_counter() - t0
     console.print(
         f"[green]✓[/green] done in [bold]{elapsed:.1f}s[/bold] → {out}/metrics.json, "
-        f"ablation.md, evidence_cards.json, clusters.json, edges.parquet, report.html"
+        "ablation.md, sweep.md, evidence_cards.json, evidence_cards.md, clusters.json, "
+        "edges.parquet, graph.gexf, report.html"
     )
+
+
+@app.command()
+def explain(
+    account: Annotated[str, typer.Argument(help="Account id to explain, e.g. a00840.")],
+    data: DataOpt = Path("data/demo"),
+    config: ConfigOpt = None,
+    top: Annotated[int, typer.Option(help="Number of strongest links to show.")] = 8,
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON instead of tables.")] = False,
+) -> None:
+    """Explain why one account is (or is not) part of a flagged cluster."""
+    cfg = _load_cfg(config)
+    ds = read_dataset(data, with_ground_truth=False)
+    result = detect(ds, cfg) if as_json else _detect(ds, cfg)
+    try:
+        e = explain_account(account, ds, result, cfg, top_k=top)
+    except KeyError as exc:
+        console.print(f"[red]✗[/red] {exc.args[0]}")
+        raise typer.Exit(code=1) from exc
+    if as_json:
+        typer.echo(json.dumps(e.to_dict(), indent=2, ensure_ascii=False))
+        return
+    style = "red" if e.cluster_flagged else "green"
+    status = "FLAGGED" if e.cluster_flagged else "not flagged"
+    console.print(
+        Panel(e.summary, title=f"{e.account_id} · @{e.username} · {status}", border_style=style)
+    )
+    prof = Table(title="Profile components", header_style="bold cyan")
+    prof.add_column("Component")
+    prof.add_column("Value", justify="right")
+    for k, v in e.profile_components.items():
+        prof.add_row(k.replace("_", " "), f"{v:.2f}")
+    prof.add_row("[bold]profile score[/bold]", f"[bold]{e.profile_score:.2f}[/bold]")
+    console.print(prof)
+    links = Table(title=f"Strongest links ({e.n_links} total)", header_style="bold magenta")
+    for col in (
+        "Partner",
+        "Username",
+        "Cluster",
+        "Fused",
+        "Temporal",
+        "Content",
+        "Entities",
+        "In graph",
+    ):
+        links.add_column(col, justify="left" if col in ("Partner", "Username") else "right")
+    for link in e.links:
+        links.add_row(
+            link.partner,
+            f"@{link.partner_username}",
+            "-" if link.partner_cluster is None else str(link.partner_cluster),
+            f"{link.fused:.2f}",
+            f"{link.temporal:.2f}",
+            f"{link.content:.2f}",
+            f"{link.entities:.2f}",
+            "✓" if link.in_graph else "·",
+        )
+    console.print(links)
+
+
+@app.command()
+def export(
+    data: DataOpt = Path("data/demo"),
+    out: OutOpt = Path("out"),
+    config: ConfigOpt = None,
+    fmt: Annotated[str, typer.Option("--format", "-f", help="md, gexf, graphml or all.")] = "all",
+) -> None:
+    """Export an analyst briefing (Markdown) and/or the graph for Gephi / Cytoscape."""
+    choices = ("md", *GRAPH_FORMATS, "all")
+    if fmt not in choices:
+        console.print(f"[red]✗[/red] --format must be one of {', '.join(choices)}")
+        raise typer.Exit(code=2)
+    cfg = _load_cfg(config)
+    ds = read_dataset(data, with_ground_truth=False)
+    result = _detect(ds, cfg)
+    metrics_path = out / "metrics.json"
+    metrics = read_json(metrics_path) if metrics_path.exists() else None
+    written: list[Path] = []
+    if fmt in ("md", "all"):
+        written.append(write_briefing(result, ds, cfg, out / "evidence_cards.md", metrics, data))
+    for g in GRAPH_FORMATS:
+        if fmt in (g, "all"):
+            written.append(export_graph(result, ds, out / f"graph.{g}", g))
+    console.print(f"[green]✓[/green] wrote {', '.join(str(p) for p in written)}")
+
+
+@app.command()
+def sweep(
+    data: DataOpt = Path("data/demo"),
+    out: OutOpt = Path("out"),
+    config: ConfigOpt = None,
+) -> None:
+    """Threshold sensitivity: P/R/F1 as τ and the edge threshold vary."""
+    cfg = _load_cfg(config)
+    ds = read_dataset(data)
+    if ds.ground_truth is None:
+        console.print("[red]✗[/red] sweep needs ground_truth.csv")
+        raise typer.Exit(code=1)
+    result = _detect(ds, cfg)
+    with console.status("Sweeping thresholds..."):
+        taus = tau_sweep(result, cfg, ds.ground_truth)
+        edges = edge_threshold_sweep(ds, cfg, result.signals, ds.ground_truth)
+    lo, hi = stable_tau_range(taus)
+    out.mkdir(parents=True, exist_ok=True)
+    write_json(
+        {"tau": taus, "edge_threshold": edges, "stable_tau_range": [lo, hi]}, out / "sweep.json"
+    )
+    (out / "sweep.md").write_text(sweep_markdown(taus, edges), encoding="utf-8")
+    table = Table(title="τ sweep (every 0.1)", header_style="bold cyan")
+    for col in ("τ", "Precision", "Recall", "F1", "Hard-neg FP"):
+        table.add_column(col, justify="right")
+    for r in taus:
+        if abs(r["value"] * 10 - round(r["value"] * 10)) < 1e-9:
+            marker = " ◀" if abs(r["value"] - cfg.scoring.tau) < 0.051 else ""
+            table.add_row(
+                f"{r['value']:.2f}{marker}",
+                f"{r['precision']:.3f}",
+                f"{r['recall']:.3f}",
+                f"{r['f1']:.3f}",
+                str(r["hard_negative_fp"]),
+            )
+    console.print(table)
+    console.print(
+        f"F1 stays within 0.01 of its best for τ in [bold]{lo:.2f} – {hi:.2f}[/bold] "
+        f"(configured τ = {cfg.scoring.tau:.2f}). Wrote {out / 'sweep.md'}"
+    )
+
+
+@app.command()
+def benchmark(
+    seeds: Annotated[
+        list[int] | None, typer.Option("--seed", "-s", help="Seed to include (repeatable).")
+    ] = None,
+    out: OutOpt = Path("out"),
+    config: ConfigOpt = None,
+) -> None:
+    """Robustness: evaluate the default detector on held-out generator seeds."""
+    cfg = _load_cfg(config)
+    chosen = seeds or list(HELD_OUT_SEEDS)
+    with Progress(
+        SpinnerColumn(), TextColumn("{task.description}"), BarColumn(), console=console
+    ) as progress:
+        task = progress.add_task("Benchmarking", total=len(chosen))
+
+        def tick(seed: int) -> None:
+            progress.update(task, description=f"Seed {seed}")
+
+        rows = run_benchmark(cfg, chosen, progress=tick)
+        progress.update(task, completed=len(chosen))
+    paths = write_benchmark(rows, out)
+    table = Table(title="Held-out seed benchmark", header_style="bold cyan")
+    for col in ("Seed", "Precision", "Recall", "F1", "Worst campaign recall", "Hard-neg FP"):
+        table.add_column(col, justify="right")
+    for r in rows:
+        worst = min(v for k, v in r.items() if k.startswith("recall_"))
+        table.add_row(
+            str(r["seed"]),
+            f"{r['precision']:.3f}",
+            f"{r['recall']:.3f}",
+            f"{r['f1']:.3f}",
+            f"{worst:.3f}",
+            f"{r['hard_negative_fp']}/{r['hard_negative_accounts']}",
+        )
+    console.print(table)
+    s = summarize(rows)
+    console.print(
+        f"Mean F1 [bold]{s['mean_f1']:.3f}[/bold] (min {s['min_f1']:.3f}) → {paths['md']}"
+    )
+
+
+@app.command()
+def validate(data: DataOpt = Path("data/demo")) -> None:
+    """Check a dataset directory against the schema before analysing it."""
+    try:
+        ds = read_dataset(data)
+    except (FileNotFoundError, ValueError) as exc:
+        console.print(f"[red]✗ {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    issues, stats = check_dataset(ds)
+    table = Table(title=f"Dataset {data}", header_style="bold cyan")
+    table.add_column("Property")
+    table.add_column("Value", justify="right")
+    for k, v in stats.items():
+        table.add_row(
+            k.replace("_", " "),
+            f"{v:,}" if isinstance(v, int) and not isinstance(v, bool) else str(v),
+        )
+    console.print(table)
+    for issue in issues:
+        color = "red" if issue.level == "error" else "yellow"
+        console.print(f"[{color}]{issue.level}[/{color}]: {issue.message}")
+    errors = [i for i in issues if i.level == "error"]
+    if errors:
+        raise typer.Exit(code=1)
+    console.print(f"[green]✓[/green] schema OK ({len(issues)} warning(s))")
 
 
 if __name__ == "__main__":  # pragma: no cover

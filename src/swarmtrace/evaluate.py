@@ -182,6 +182,90 @@ def ablation_markdown(rows: list[dict[str, Any]]) -> str:
     return header + "\n".join(lines) + "\n"
 
 
+DEFAULT_TAUS: tuple[float, ...] = tuple(round(0.10 + 0.02 * i, 2) for i in range(41))
+DEFAULT_EDGE_THRESHOLDS: tuple[float, ...] = (0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5)
+
+
+def _sweep_row(param: str, value: float, m: dict[str, Any], n_clusters: int) -> dict[str, Any]:
+    return {
+        "param": param,
+        "value": value,
+        "precision": m["precision"],
+        "recall": m["recall"],
+        "f1": m["f1"],
+        "hard_negative_fp": m["hard_negatives"]["false_positives"],
+        "flagged_clusters": n_clusters,
+    }
+
+
+def tau_sweep(
+    result: DetectionResult,
+    cfg: Config,
+    ground_truth: pd.DataFrame,
+    taus: tuple[float, ...] = DEFAULT_TAUS,
+) -> list[dict[str, Any]]:
+    """Metrics as the cluster-score threshold τ varies (clusters are fixed, so this is cheap)."""
+    rows = []
+    for tau in taus:
+        flagged = [c for c in result.clusters if c.size >= cfg.scoring.min_size and c.score >= tau]
+        accounts = {m for c in flagged for m in c.members}
+        rows.append(_sweep_row("tau", tau, account_metrics(accounts, ground_truth), len(flagged)))
+    return rows
+
+
+def edge_threshold_sweep(
+    ds: Dataset,
+    cfg: Config,
+    signals: SignalBundle,
+    ground_truth: pd.DataFrame,
+    thresholds: tuple[float, ...] = DEFAULT_EDGE_THRESHOLDS,
+) -> list[dict[str, Any]]:
+    """Metrics as the fused-edge threshold varies (re-clusters for every value)."""
+    rows = []
+    for thr in thresholds:
+        vcfg = with_overrides(cfg, graph={"edge_threshold": thr})
+        res = detect(ds, vcfg, signals=signals, with_cards=False)
+        m = account_metrics(res.flagged_accounts, ground_truth)
+        rows.append(_sweep_row("edge_threshold", thr, m, len(res.flagged_clusters)))
+    return rows
+
+
+def sweep_markdown(tau_rows: list[dict[str, Any]], edge_rows: list[dict[str, Any]]) -> str:
+    """Render both sweeps as Markdown tables (τ shown every 0.1 for brevity)."""
+
+    def table(rows: list[dict[str, Any]], title: str) -> str:
+        head = (
+            f"### {title}\n\n| Value | Precision | Recall | F1 | Hard-neg FP | Flagged clusters |\n"
+            "|---:|---:|---:|---:|---:|---:|\n"
+        )
+        body = "\n".join(
+            f"| {r['value']:.2f} | {r['precision']:.3f} | {r['recall']:.3f} | {r['f1']:.3f} "
+            f"| {r['hard_negative_fp']} | {r['flagged_clusters']} |"
+            for r in rows
+        )
+        return head + body + "\n"
+
+    coarse = [r for r in tau_rows if abs(r["value"] * 10 - round(r["value"] * 10)) < 1e-9]
+    return table(coarse, "Cluster-score threshold τ") + "\n" + table(edge_rows, "Edge threshold")
+
+
+def stable_tau_range(rows: list[dict[str, Any]], tolerance: float = 0.01) -> tuple[float, float]:
+    """Widest contiguous τ interval whose F1 is within ``tolerance`` of the best F1."""
+    best = max(r["f1"] for r in rows)
+    good = [r["f1"] >= best - tolerance for r in rows]
+    best_span, span_start = (rows[0]["value"], rows[0]["value"]), None
+    width = -1.0
+    for i, ok in enumerate([*good, False]):
+        if ok and span_start is None:
+            span_start = i
+        elif not ok and span_start is not None:
+            lo, hi = rows[span_start]["value"], rows[i - 1]["value"]
+            if hi - lo > width:
+                width, best_span = hi - lo, (lo, hi)
+            span_start = None
+    return best_span
+
+
 def evaluate(
     ds: Dataset,
     cfg: Config,
@@ -189,10 +273,12 @@ def evaluate(
     signals: SignalBundle | None = None,
     result: DetectionResult | None = None,
     with_ablation: bool = True,
+    with_sweep: bool = True,
 ) -> dict[str, Any]:
     """Evaluate detection on a labelled dataset and optionally write the artefacts.
 
-    Writes ``metrics.json``, ``ablation.md`` and ``ablation.json`` into ``out_dir``.
+    Writes ``metrics.json``, ``ablation.md``/``.json`` and ``sweep.md``/``.json`` into
+    ``out_dir``.
     """
     if ds.ground_truth is None:
         raise ValueError("Evaluation needs ground_truth.csv in the data directory")
@@ -214,6 +300,15 @@ def evaluate(
     if with_ablation:
         rows = run_ablation(ds, cfg, signals, gt)
         metrics["ablation"] = rows
+    sweep: dict[str, Any] = {}
+    if with_sweep:
+        sweep = {
+            "tau": tau_sweep(result, cfg, gt),
+            "edge_threshold": edge_threshold_sweep(ds, cfg, signals, gt),
+        }
+        lo, hi = stable_tau_range(sweep["tau"])
+        sweep["stable_tau_range"] = [lo, hi]
+        metrics["sweep"] = sweep
     metrics["evaluation_seconds"] = round(time.perf_counter() - t0, 3)
     if out_dir is not None:
         out = Path(out_dir)
@@ -222,4 +317,9 @@ def evaluate(
         if with_ablation:
             write_json(rows, out / "ablation.json")
             (out / "ablation.md").write_text(ablation_markdown(rows), encoding="utf-8")
+        if with_sweep:
+            write_json(sweep, out / "sweep.json")
+            (out / "sweep.md").write_text(
+                sweep_markdown(sweep["tau"], sweep["edge_threshold"]), encoding="utf-8"
+            )
     return metrics
