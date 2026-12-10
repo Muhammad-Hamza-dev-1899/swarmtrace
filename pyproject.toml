@@ -4,17 +4,28 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "swarmtrace"
-version = "0.1.0"
+version = "0.2.0"
 description = "Explainable detection of Coordinated Inauthentic Behaviour (bot and sock-puppet networks) with evidence cards."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11,<3.13"
 authors = [{ name = "SwarmTrace contributors" }]
-keywords = ["cybersecurity", "information-integrity", "bot-detection", "graph", "cib"]
+keywords = [
+  "cybersecurity", "information-integrity", "bot-detection", "disinformation",
+  "coordinated-inauthentic-behaviour", "graph-analytics", "explainable-ai", "minhash",
+]
 classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Intended Audience :: Information Technology",
+  "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
   "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
   "Topic :: Security",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+  "Typing :: Typed",
 ]
 dependencies = [
   "numpy>=1.26,<3",
@@ -31,8 +42,15 @@ dependencies = [
   "plotly>=5.20",
 ]
 
+[project.urls]
+Homepage = "https://github.com/<USER>/swarmtrace"
+Documentation = "https://github.com/<USER>/swarmtrace/tree/main/docs"
+Issues = "https://github.com/<USER>/swarmtrace/issues"
+Changelog = "https://github.com/<USER>/swarmtrace/blob/main/CHANGELOG.md"
+"Live report" = "https://<USER>.github.io/swarmtrace/"
+
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "pre-commit>=3.5"]
 screenshots = ["playwright>=1.45"]
 
 [project.scripts]

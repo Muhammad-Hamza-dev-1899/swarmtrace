@@ -1,10 +1,14 @@
 PYTHON ?= python
 SEED ?= 42
 
-.PHONY: install lint format test demo report dashboard docker docker-pipeline sample screenshots clean
+.PHONY: help install lint format test demo benchmark sweep export dashboard docker docker-pipeline sample screenshots demo-gif clean
+
+help:  ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 install:  ## Install the package with dev extras (editable)
 	$(PYTHON) -m pip install -e '.[dev]'
+	pre-commit install || true
 
 lint:  ## Ruff lint + format check
 	ruff check .
@@ -19,6 +23,15 @@ test:  ## Run the test suite
 
 demo:  ## Generate -> analyze -> evaluate -> report on the default seed
 	swarmtrace run-all --seed $(SEED)
+
+benchmark:  ## Robustness on held-out seeds -> out/benchmark.md
+	swarmtrace benchmark
+
+sweep:  ## Threshold sensitivity -> out/sweep.md
+	swarmtrace sweep
+
+export:  ## Analyst briefing + GEXF/GraphML -> out/
+	swarmtrace export
 
 dashboard:  ## Launch the Streamlit dashboard on :8501
 	streamlit run dashboard/app.py --server.port 8501
@@ -36,5 +49,8 @@ sample:  ## Regenerate the committed seed-42 sample (smaller world, < 5 MB)
 screenshots:  ## Capture dashboard screenshots into docs/img (needs playwright)
 	$(PYTHON) scripts/capture_screenshots.py
 
-clean:
+demo-gif:  ## Record docs/img/demo.gif from the running dashboard (needs playwright + pillow)
+	$(PYTHON) scripts/record_demo.py
+
+clean:  ## Remove build and run artefacts
 	rm -rf out .pytest_cache .ruff_cache build dist src/*.egg-info

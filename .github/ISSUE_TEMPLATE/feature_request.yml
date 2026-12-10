@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest a new signal, evaluation, export or dashboard view.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What investigation or analysis is hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: For a new signal, describe the formula and why it stays quiet on organic users.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This works fully offline on synthetic data and does not need real accounts.
+          required: true
+        - label: This helps detection or explanation, not evasion.
+          required: true

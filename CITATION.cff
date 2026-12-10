@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use SwarmTrace in research or teaching, please cite it as below."
+title: "SwarmTrace: explainable detection of coordinated inauthentic behaviour"
+abstract: >-
+  An offline, deterministic pipeline that fuses temporal, content, entity and profile
+  coordination signals into an account graph, clusters it with Louvain, and explains every
+  flagged cluster with a numeric evidence card. Ships with a synthetic benchmark with planted
+  campaigns and hard negatives.
+type: software
+authors:
+  - name: "SwarmTrace contributors"
+version: 0.2.0
+date-released: 2026-12-10
+license: MIT
+repository-code: "https://github.com/<USER>/swarmtrace"
+keywords:
+  - coordinated inauthentic behaviour
+  - bot detection
+  - information integrity
+  - graph analytics
+  - explainability
