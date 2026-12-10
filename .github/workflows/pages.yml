@@ -34,7 +34,7 @@ jobs:
           cp out/report.html site/index.html
           cp out/evidence_cards.md out/metrics.json out/sweep.md out/ablation.md site/
           cp out/graph.gexf site/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
