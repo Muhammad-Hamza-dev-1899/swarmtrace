@@ -1,23 +1,142 @@
-# SwarmTrace
+<div align="center">
 
-**Explainable detection of Coordinated Inauthentic Behaviour: find bot and sock-puppet networks, and show the analyst exactly why each one was flagged.**
+<img src="docs/img/banner.svg" alt="SwarmTrace: explainable detection of coordinated inauthentic behaviour" width="100%">
+
+<h3>Find bot and sock-puppet networks, and show the analyst exactly why each one was flagged.</h3>
 
 [![CI](https://github.com/<USER>/swarmtrace/actions/workflows/ci.yml/badge.svg)](https://github.com/<USER>/swarmtrace/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/release/python-3110/)
-[![Ruff](https://img.shields.io/badge/lint-ruff-261230.svg)](https://github.com/astral-sh/ruff)
+[![Report](https://github.com/<USER>/swarmtrace/actions/workflows/pages.yml/badge.svg)](https://<USER>.github.io/swarmtrace/)
+[![Python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab?logo=python&logoColor=white)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-00a888)](LICENSE)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Docker](https://img.shields.io/badge/docker-compose%20up-2496ed?logo=docker&logoColor=white)](docker-compose.yml)
+[![F1 0.997](https://img.shields.io/badge/F1%20(seed%2042)-0.997-338ced)](docs/evaluation.md)
+[![Held-out F1 0.975](https://img.shields.io/badge/held--out%20F1-0.975-338ced)](docs/evaluation.md#held-out-seeds)
 
-![SwarmTrace dashboard: account coordination network with three flagged clusters](docs/img/network.png)
+[**Quickstart**](#quickstart) · [**Live report**](https://<USER>.github.io/swarmtrace/) · [**How it works**](docs/methodology.md) · [**Results**](docs/evaluation.md) · [**CLI**](docs/cli.md) · [**Contributing**](CONTRIBUTING.md)
 
-SwarmTrace takes account and post data and computes four coordination signals between accounts. It fuses them into a weighted account graph, finds clusters with Louvain, scores each cluster, and writes an **evidence card** for every flagged cluster. Each card is a plain-English explanation generated from concrete numbers, so a claim like *"90% of member pairs reposted the same posts within 30 s"* can be traced to a computed value. A synthetic world generator with **planted campaigns and hard negatives** lets detection quality be measured with real precision, recall and F1.
+<img src="docs/img/demo.gif" alt="Tour of the SwarmTrace dashboard: overview, network, evidence cards, account investigation, timeline and evaluation" width="92%">
 
-Fully offline · deterministic (seeded) · full pipeline in about 10 s on a laptop CPU · no real people, organisations or places.
+</div>
+
+---
+
+SwarmTrace computes four **coordination signals** between accounts: synchronised actions,
+near-duplicate text, shared rare links and hashtags, and mass-produced profiles. It fuses them
+into a weighted account graph, finds communities with Louvain, and writes an **evidence card**
+for every flagged cluster. A card is plain English generated from concrete numbers, so a
+sentence like *"90% of member pairs reposted the same posts within 30 s"* traces back to a
+computed value. A built-in synthetic world with **planted campaigns and hard negatives** makes
+precision, recall and F1 measurable.
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+**🔍 Explainable by design**<br>
+Every flag comes with numeric evidence, example posts and per-signal contributions, down to a
+single account (`swarmtrace explain`).
+
+</td>
+<td width="33%" valign="top">
+
+**🧪 Honestly evaluated**<br>
+Planted campaigns, organic hard negatives, an ablation, threshold sweeps and held-out seeds,
+all enforced in CI.
+
+</td>
+<td width="33%" valign="top">
+
+**⚡ Fast and offline**<br>
+LSH and inverted indexes instead of all-pairs comparison: the full pipeline runs in about 10 s
+on a laptop CPU, deterministic and with no network access.
+
+</td>
+</tr>
+</table>
+
+## Contents
+
+- [Why this matters](#why-this-matters)
+- [Features](#features)
+- [Quickstart](#quickstart)
+- [How it works](#how-it-works)
+- [Results](#results)
+- [Sample evidence card](#sample-evidence-card)
+- [Investigate a single account](#investigate-a-single-account)
+- [Dashboard, report and exports](#dashboard-report-and-exports)
+- [Bring your own data](#bring-your-own-data)
+- [Project structure](#project-structure)
+- [Limitations & ethics](#limitations--ethics)
+- [Roadmap](#roadmap) · [Contributing](#contributing) · [Citation](#citation) · [License](#license)
 
 ## Why this matters
 
-Coordinated Inauthentic Behaviour is when groups of accounts, often automated or centrally operated, pose as independent voices to make a narrative look bigger or more organic than it is. It threatens information integrity because it distorts what people think others believe, and it can drown out genuine local conversation. Trust-and-safety and threat-intelligence analysts face huge volumes and must justify every decision, so a detector that only outputs a score is hard to act on. SwarmTrace focuses on **explainable, reviewable evidence** that an analyst can check quickly and challenge.
+Coordinated Inauthentic Behaviour is when groups of accounts, often automated or centrally
+operated, pose as independent voices to make a narrative look bigger or more organic than it
+is. It distorts what people think others believe and can drown out genuine local conversation.
+Trust-and-safety and threat-intelligence analysts face huge volumes and must justify every
+decision, so a detector that only outputs a score is hard to act on. SwarmTrace focuses on
+**reviewable evidence** that an analyst can check quickly and challenge.
 
-## Architecture
+## Features
+
+| | |
+|---|---|
+| **Four signals** | Temporal co-action (sliding 30 s windows) · near-duplicate text (char 5-gram MinHash LSH + exact Jaccard) · shared rare entities (IDF-weighted cosine) · profile suspicion (5 interpretable components) |
+| **Graph + communities** | Weighted edge fusion, seeded Louvain, cluster scores built from edge weight, density, synchrony, profile and size |
+| **Evidence cards** | Templated, numeric explanations with top entities, example posts and members, as JSON, Markdown and HTML |
+| **Account explanations** | `swarmtrace explain <id>` and the dashboard's Investigate tab show the strongest links, broken down by signal |
+| **Evaluation suite** | P/R/F1, per-campaign recall, hard-negative FP, cluster purity, signal ablation, τ and edge-threshold sweeps, held-out seed benchmark |
+| **Interfaces** | Typer + rich CLI · Streamlit dashboard with live sliders · self-contained offline HTML report · GitHub Pages publishing |
+| **Interop** | GEXF (Gephi) and GraphML (Cytoscape, yEd) graph export, a Markdown analyst briefing, Parquet edges |
+| **Engineering** | Python 3.11/3.12 CI matrix · 43 tests · ruff · pre-commit · Docker (non-root, healthcheck) · Dependabot |
+
+## Quickstart
+
+**Docker (one line):** builds the image, generates the seed-42 demo data on first start and
+serves the dashboard at <http://localhost:8501>.
+
+```bash
+docker compose up --build
+```
+
+**Local install (Python 3.11 or 3.12):**
+
+```bash
+git clone https://github.com/<USER>/swarmtrace.git && cd swarmtrace
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -e '.[dev]'
+
+swarmtrace run-all --seed 42          # generate → analyze → evaluate → report → export (~10 s)
+streamlit run dashboard/app.py        # dashboard on :8501
+```
+
+No time to generate? A small seed-42 world is committed in [`data/sample/`](data/sample)
+(1,350 accounts, 24.5k posts, 4.4 MB):
+
+```bash
+swarmtrace validate --data data/sample && swarmtrace evaluate --data data/sample
+```
+
+### CLI at a glance
+
+| Command | What it does |
+|---|---|
+| `swarmtrace run-all` | End-to-end pipeline; writes every artefact to `out/` |
+| `swarmtrace generate` | Synthetic world with planted campaigns and hard negatives |
+| `swarmtrace validate` | Schema and sanity checks for your own CSVs |
+| `swarmtrace analyze` | Detection → edges, clusters, evidence cards |
+| `swarmtrace evaluate` | Metrics, ablation and threshold sweeps |
+| `swarmtrace explain <id>` | Why one account is (or is not) flagged |
+| `swarmtrace export` | Markdown briefing + GEXF / GraphML |
+| `swarmtrace sweep` | Precision/recall/F1 across thresholds |
+| `swarmtrace benchmark` | Robustness on held-out generator seeds |
+| `swarmtrace report` | Self-contained HTML report |
+
+Full options are in the [CLI reference](docs/cli.md). `make help` lists the developer shortcuts.
+
+## How it works
 
 ```mermaid
 flowchart LR
@@ -35,178 +154,70 @@ flowchart LR
     L --> K["Cluster scoring<br/>weight · density · sync · profile · size"]
     P --> K
     K --> V["Evidence cards<br/>(templated, numeric)"]
-    V --> R["Static HTML report<br/>(pyvis, offline)"]
-    V --> D["Streamlit dashboard"]
-    G -. ground_truth.csv .-> X["Evaluation<br/>P / R / F1 · ablation"]
+    V --> R["HTML report · Markdown briefing<br/>GEXF / GraphML"]
+    V --> D["Streamlit dashboard<br/>+ account explanations"]
+    G -. ground_truth.csv .-> X["Evaluation<br/>P / R / F1 · ablation<br/>sweeps · held-out seeds"]
     K --> X
 ```
 
-Ground truth is read **only** by `evaluate.py` and the dashboard's Evaluation tab. The detector strips it before running, and a test checks that relabelling the ground truth leaves detection unchanged.
+| Signal | Intuition | Weight between accounts *a* and *b* |
+|---|---|---|
+| **Temporal** | Independent people rarely act on the same target in the same half-minute, again and again. | co-actions ÷ min(actions), at least 3 co-actions |
+| **Content** | People describe events in their own words; operations post one script with cosmetic edits. | near-duplicate share × saturation (Jaccard ≥ 0.7) |
+| **Entities** | Everyone uses the trending tag; repeatedly sharing *obscure* links suggests a shared playbook. | IDF-weighted cosine × min(1, shared/6) |
+| **Profile** | One odd profile proves nothing, but mass-produced accounts leave marks. | burst · handle · avatar · follower ratio · age |
 
-## Quickstart
+Edges are fused (`min(1, Σ wᵢ·sᵢ)`), thresholded at 0.15, clustered with seeded Louvain and
+scored. A cluster of ≥ 5 accounts is flagged when its score is ≥ τ = 0.38. Ground truth is read
+**only** by the evaluation code, and a test checks that relabelling it leaves detection
+unchanged.
 
-**Docker (one line):** builds the image, generates the seed-42 demo data on first start and serves the dashboard at <http://localhost:8501>.
-
-```bash
-docker compose up --build
-```
-
-Batch run in a container, writing artefacts to `./out`:
-
-```bash
-mkdir -p out && docker compose --profile pipeline run --rm pipeline
-```
-
-**Local install (venv or conda, Python 3.11):**
-
-```bash
-python3.11 -m venv .venv && source .venv/bin/activate   # or: conda create -n swarmtrace python=3.11 && conda activate swarmtrace
-pip install -e '.[dev]'
-swarmtrace run-all --seed 42          # generate → analyze → evaluate → report
-streamlit run dashboard/app.py        # dashboard on :8501
-```
-
-Individual steps:
-
-```bash
-swarmtrace generate --seed 42 --out data/demo      # also --n-organic, --n-amplifier, --days, ...
-swarmtrace analyze  --data data/demo --out out/    # edges.parquet, clusters.json, evidence_cards.json
-swarmtrace evaluate --data data/demo --out out/    # metrics.json, ablation.md
-swarmtrace report   --data data/demo --out out/    # out/report.html (self-contained, works offline)
-```
-
-`make install | lint | test | demo | dashboard | docker` wrap the same commands. A small seed-42 world is committed in [`data/sample/`](data/sample) (1,350 accounts, 24.5k posts, 4.4 MB), so you can try it without generating anything: `swarmtrace evaluate --data data/sample`.
-
-## The synthetic world
-
-A 14-day window of fictional posts about neutral local topics: the Kestrel Bay water supply, a Marhaven Mavericks v Kestrel Kites cricket match, a "NovaLink" telecom outage, board exam results, monsoon rain, traffic, food and a book fair.
-
-| Population | Size | Behaviour |
-|---|---:|---|
-| Organic | 2,000 | Creation dates spread over 2017–2026, heavy-tailed activity (lognormal rates), non-homogeneous Poisson posting on an Asia/Karachi diurnal curve, template + random-vocabulary text, organic reposts with lognormal delays (median 25 min) |
-| **Amplifier** campaign | 60 | 80% created within a 3-day window with `name+6–8 digits` handles, default avatars and follow-spam ratios; 20% are older, ordinary-looking repurposed accounts. They repost four seed accounts' posts within 8–40 s of each other; each member's participation is Beta-distributed and 8% of reposts are sloppy (minutes late) |
-| **Copypasta** campaign | 40 | One message template with synonym swaps, punctuation, emoji, casing and sentence-order changes, all linking the same URL, in six waves staggered over 15 minutes |
-| **Hashtag-hijack** campaign | 50 | Eight 1–2 hour bursts pushing `#NovaLinkRefundNow` with six rotating short links per burst, varied wording, 20% filler posts. Thirty organic accounts also adopt the hashtag or a link on their own |
-| Hard negative: breaking-news spike | 300 organic | The Mavericks win the final: about 300 accounts post within hours using one popular hashtag, with varied wording, plus viral reposts |
-| Hard negative: power users | 25 organic | 150–400 posts each over the window |
-
-Every campaign account also posts normal-looking noise. `ground_truth.csv` has `account_id, campaign` and an extra `cohort` column (`normal`, `breaking_news_spike`, `power_user`, `amplified_seed`, `hashtag_adopter`, `campaign`) used to count false positives among the hard negatives.
-
-## How detection works
-
-All weights and thresholds live in [`config/default.yaml`](config/default.yaml).
-
-### 1. Temporal co-action (`signals/temporal.py`)
-> *Independent people rarely act on the same target within the same half-minute again and again.*
-
-Actions are reposts of a post, or originals using a hashtag or URL. Hashtags and URLs used by more than 5% of accounts are popular, so they are not evidence. Per target, a sliding window over sorted timestamps finds account pairs acting within `w = 30 s`; pairs straddling adjacent `floor(t/w)` buckets are still caught. A co-action event is a distinct `(target, bucket)`.
-
-$$
-\text{temporal}(a,b)=\min\!\left(1,\ \frac{\text{co\_actions}(a,b)}{\min(\text{actions}(a),\ \text{actions}(b))}\right),\qquad \text{kept if co\_actions}\ge 3
-$$
-
-### 2. Near-duplicate content (`signals/content.py`)
-> *People describe events in their own words; operations post one script with cosmetic edits.*
-
-Text is lowercased and stripped of URLs, mentions, emoji and punctuation (letters of any script are kept), then cut into character 5-gram shingles and indexed with MinHash LSH (datasketch, 128 permutations). LSH candidates are verified with exact Jaccard ≥ 0.7, so LSH only prunes and never invents a match. Reposts and texts under 30 characters are skipped. With `n` near-duplicate cross-account post pairs:
-
-$$
-\text{content}(a,b)=\min\!\left(1,\ \frac{n}{\min(n_a,n_b)}\right)\cdot\left(1-e^{-n/3}\right),\qquad \text{kept if } n\ge 2
-$$
-
-### 3. Shared rare entities (`signals/entities.py`)
-> *Everyone uses the trending hashtag; sharing obscure links and tags again and again suggests a shared playbook.*
-
-An inverted index maps each hashtag or URL to its accounts. Entities used by more than 5% of accounts (popular) or by only one account are dropped, so every posting list is short. With `idf(e) = ln(N / df(e))`, the weight is the IDF-weighted cosine of the two accounts' rare-entity sets, damped until 6 entities are shared:
-
-$$
-\text{entities}(a,b)=\frac{\sum_{e\in a\cap b}\text{idf}(e)^2}{\sqrt{\sum_{e\in a}\text{idf}(e)^2\ \sum_{e\in b}\text{idf}(e)^2}}\cdot\min\!\left(1,\frac{|a\cap b|}{6}\right),\qquad \text{kept if } |a\cap b|\ge 2
-$$
-
-Cosine rather than an overlap coefficient stops an organic account that reused one campaign link from looking as coordinated as the campaign itself. In development, switching from an overlap coefficient (saturation 4) to cosine with saturation 6 cut the organic hashtag adopters absorbed into the hijack cluster from 20 to 0.
-
-### 4. Profile suspicion (`signals/profile.py`, per account)
-> *One odd profile proves nothing, but mass-produced accounts leave marks.*
-
-The score is a weighted mean of five components, each in [0, 1], all exposed for explanations:
-
-| Component | Formula | Weight |
-|---|---|---:|
-| creation burst | `clip((z − 2) / 8, 0, 1)`, where z is the z-score of accounts created on the same UTC day | 0.30 |
-| username pattern | 1 for `letters + ≥6 digits`, else `min(1, 1.5 · digit_ratio)` | 0.20 |
-| default image | 1 if the default avatar is used | 0.15 |
-| follower ratio | `clip(−log10((followers+1)/(following+1)) / 2, 0, 1)` | 0.20 |
-| account age | `clip(1 − age_days / 365, 0, 1)` | 0.15 |
-
-### Fusion, clustering and scoring (`graph.py`, `scoring.py`)
-
-$$
-\text{fused}(a,b)=\min\left(1,\ w_t\,\text{temporal}+w_c\,\text{content}+w_e\,\text{entities}\right),\quad w_t=w_c=w_e=1
-$$
-
-The weights are not forced to sum to one, because a perfectly synchronised pair that shares no text should still be a strong edge. Edges with `fused < 0.15` are dropped; Louvain (`networkx.community.louvain_communities`, seed 42) partitions the rest, and per-signal contributions are stored on every edge. Each cluster gets:
-
-$$
-\text{score}=0.25\,\overline{w}_{\text{fused}}+0.25\,\text{density}+0.10\,f_{\text{temporal}\ge0.3}+0.20\,\overline{\text{profile}}+0.20\,\min\!\left(1,\frac{\ln n}{\ln 50}\right)
-$$
-
-A cluster is **flagged when `n ≥ 5` and `score ≥ τ = 0.38`**. The *dominant signal* (largest summed contribution) names the pattern on the card: synchronised amplification, copy-paste messaging, or coordinated link and hashtag pushing.
-
-**How the parameters were chosen.** The fusion weights, edge threshold, score weights and τ were selected by a small grid search over generator seeds 1–5 and 42, maximising the worst-case gap between campaign cluster scores and organic cluster scores (campaign ≥ 0.47 vs organic ≤ 0.28 on those seeds). τ sits in the middle of that gap. Held-out seeds are reported separately below.
+📖 **[Read the full methodology](docs/methodology.md)**: formulas, the synthetic world, how the
+parameters were chosen, and complexity.
 
 ## Results
 
-Real output of `swarmtrace run-all --seed 42` (from `out/metrics.json`; wall time 10.4 s including data generation, ablation and the HTML report):
+Real output of `swarmtrace run-all --seed 42` (2,150 accounts, 33,291 posts, 10.4 s wall time):
 
-| Metric | Value |
-|---|---:|
-| Precision | **0.993** |
-| Recall | **1.000** |
-| F1 | **0.997** |
-| Recall · amplifier | 1.000 (60/60) |
-| Recall · copypasta | 1.000 (40/40) |
-| Recall · hashtag_hijack | 1.000 (50/50) |
-| Hard-negative false positives | **0 / 325 (0.0%)**: spike 0/300, power users 0/25 |
-| Organic hashtag adopters flagged | 0 / 30 |
-| Flagged clusters / accounts | 3 / 151 (one normal organic account was absorbed into the amplifier cluster) |
+| Precision | Recall | F1 | Amplifier | Copypasta | Hashtag hijack | Hard-negative FP |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| **0.993** | **1.000** | **0.997** | 60/60 | 40/40 | 50/50 | **0 / 325** |
 
-**Held-out seeds** (`python scripts/robustness.py`; these seeds were never used for tuning):
+**Held-out seeds** (`swarmtrace benchmark`, seeds 100–104, never used for tuning): mean F1
+**0.975** (min 0.958); every campaign's recall is ≥ 0.98; at most 2 of 325 hard negatives are
+flagged per seed.
 
-| Seed | Precision | Recall | F1 | Amplifier | Copypasta | Hashtag hijack | Hard-neg FP |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 100 | 0.943 | 1.000 | 0.971 | 1.000 | 1.000 | 1.000 | 2/325 |
-| 101 | 0.925 | 0.993 | 0.958 | 1.000 | 1.000 | 0.980 | 1/325 |
-| 102 | 0.974 | 1.000 | 0.987 | 1.000 | 1.000 | 1.000 | 1/325 |
-| 103 | 0.961 | 0.993 | 0.977 | 1.000 | 1.000 | 0.980 | 0/325 |
-| 104 | 0.962 | 1.000 | 0.980 | 1.000 | 1.000 | 1.000 | 0/325 |
+**No single signal is enough.** The ablation shows each campaign is caught by a different
+signal:
 
-Mean held-out F1 is **0.975**. The precision loss comes from a few organic accounts that Louvain attaches to the edge of a campaign cluster.
+| Variant | F1 | Amplifier | Copypasta | Hashtag hijack |
+|---|---:|---:|---:|---:|
+| **all signals** | **0.997** | 1.000 | 1.000 | 1.000 |
+| temporal only | 0.636 | 1.000 | 0.250 | 0.000 |
+| content only | 0.421 | 0.000 | 1.000 | 0.000 |
+| entities only | 0.750 | 0.000 | 1.000 | 1.000 |
+| profile baseline (no graph) | 0.673 | 0.783 | 0.725 | 0.000 |
 
-### Ablation (seed 42, `out/ablation.md`)
+**Not a knife-edge threshold.** F1 stays within 0.01 of its best for any τ between 0.28 and
+0.48, and the configured τ = 0.38 sits in the middle.
 
-Signals are computed once; fusion, clustering and scoring are re-run per variant. "Only" variants drop the profile term from the score.
-
-| Variant | Precision | Recall | F1 | Recall amplifier | Recall copypasta | Recall hashtag_hijack | Hard-neg FP | Flagged clusters |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| all signals | 0.993 | 1.000 | 0.997 | 1.000 | 1.000 | 1.000 | 0 | 3 |
-| temporal only | 1.000 | 0.467 | 0.636 | 1.000 | 0.250 | 0.000 | 0 | 3 |
-| content only | 1.000 | 0.267 | 0.421 | 0.000 | 1.000 | 0.000 | 0 | 3 |
-| entities only | 1.000 | 0.600 | 0.750 | 0.000 | 1.000 | 1.000 | 0 | 2 |
-| without temporal | 1.000 | 0.600 | 0.750 | 0.000 | 1.000 | 1.000 | 0 | 2 |
-| without content | 0.993 | 1.000 | 0.997 | 1.000 | 1.000 | 1.000 | 0 | 3 |
-| without entities | 1.000 | 0.667 | 0.800 | 1.000 | 1.000 | 0.000 | 0 | 2 |
-| without profile | 0.993 | 1.000 | 0.997 | 1.000 | 1.000 | 1.000 | 0 | 3 |
-| profile baseline (no graph) | 1.000 | 0.507 | 0.673 | 0.783 | 0.725 | 0.000 | 0 | 0 |
-
-How to read it:
-- No single signal catches all three campaigns. Temporal finds the amplifiers, content finds the copypasta, and entities find the hijackers (and the copypasta, via its shared link).
-- Removing entities loses the hijack campaign entirely; removing temporal loses the amplifiers.
-- On this seed, content and profile are redundant with the other signals, but content is what produces the "near-identical text" evidence on copypasta cards.
-- A profile-only baseline (flag anything with suspicion ≥ 0.5) reaches F1 0.673 and misses every hijacker, because those accounts look human.
+📊 **[Full evaluation](docs/evaluation.md)**: protocol, the full ablation, per-seed table,
+sweep tables and caveats.
 
 ## Sample evidence card
 
-Real output from `out/evidence_cards.json` (seed 42). The member list and entities are truncated here for length.
+The copypasta cluster from seed 42, written by SwarmTrace without manual editing:
+
+> **Cluster 3: copy-paste messaging · 40 accounts · score 0.74**
+>
+> - **content:** median text similarity 0.78 across 6336 near-duplicate post pairs; 98% of member pairs posted near-identical text
+> - **entities:** 100% of member pairs share rare hashtags or links (median 2 per pair); 40/40 members used #fixthepipesnow (only 40 accounts overall)
+> - **profile:** mean profile suspicion 0.57; 22/40 accounts created between 06 Feb 2026 and 09 Feb 2026; 22/40 use the default profile image
+>
+> *This indicates coordination, not who operates the accounts; an analyst should review the example posts and members before taking any action.*
+
+<details>
+<summary><b>Show the full JSON card</b> (from <code>out/evidence_cards.json</code>; members and entities truncated)</summary>
 
 ```json
 {
@@ -260,21 +271,100 @@ Real output from `out/evidence_cards.json` (seed 42). The member list and entiti
 }
 ```
 
-## Dashboard and report
+</details>
 
-| Overview | Evidence card |
+## Investigate a single account
+
+Analysts often start from a single account rather than a cluster:
+
+```bash
+swarmtrace explain a00840
+```
+
+```
+╭──────────────────── a00840 · @rayan_river90 · FLAGGED ─────────────────────╮
+│ Account a00840 (@rayan_river90) belongs to flagged cluster 0 (61 accounts,  │
+│ synchronised amplification, score 0.81). It has 8 graph link(s) among its   │
+│ top 8; the strongest is to a01262 (fused 0.82, driven by the temporal       │
+│ signal). Profile suspicion 0.08: no strong profile indicators. ...          │
+╰─────────────────────────────────────────────────────────────────────────────╯
+```
+
+This account is one of the amplifier campaign's *repurposed*, ordinary-looking accounts. A
+profile-based detector would miss it; its reposting rhythm gives it away. Add `--json` for
+machine-readable output.
+
+## Dashboard, report and exports
+
+| Overview | Network |
 |---|---|
-| ![Overview tab with KPI tiles and cluster scores](docs/img/overview.png) | ![Cluster evidence card with activity timeline and creation-date histogram](docs/img/cluster_card.png) |
+| ![Overview tab with KPI tiles and cluster scores against τ](docs/img/overview.png) | ![Account coordination network with flagged clusters coloured and organic accounts in grey](docs/img/network.png) |
+| **Investigate** | **Evaluation** |
+| ![Investigate tab: account summary, profile components and activity](docs/img/investigate.png) | ![Evaluation tab with threshold sensitivity chart and ablation table](docs/img/evaluation.png) |
 
-- **Dashboard** (`dashboard/app.py`): live sliders for the three fusion weights, the edge threshold and τ. Signals are cached per dataset, so a slider change only re-runs fusion, Louvain and scoring. There are five tabs:
-  - Overview: KPI tiles and cluster scores against τ.
-  - Network: the pyvis graph with flagged clusters in distinct colours and organic accounts in grey.
-  - Clusters: expandable evidence cards with an activity timeline and a creation-date histogram.
-  - Timeline: an account × hour heatmap grouped by cluster, with a random unflagged sample for contrast.
-  - Evaluation: metrics, per-campaign recall, organic cohorts, ablation and cluster purity.
-- **Report** (`out/report.html`): a single offline file with KPI tiles, the interactive network (vis-network inlined; pyvis's CDN tags stripped), every evidence card and the evaluation tables.
+- **Dashboard** (`streamlit run dashboard/app.py`): live sliders for the fusion weights, edge
+  threshold and τ. Signals are cached, so a slider only re-runs fusion, Louvain and scoring. It
+  has six tabs: Overview, Network, Clusters (evidence cards with download buttons), Investigate,
+  Timeline (account × hour heatmap) and Evaluation (metrics, live τ sweep, ablation).
+- **HTML report** (`out/report.html`): one offline file with KPIs, the interactive network,
+  every evidence card and the evaluation tables. CI publishes it to
+  [GitHub Pages](https://<USER>.github.io/swarmtrace/) on every push to `main`.
+- **Analyst briefing** (`out/evidence_cards.md`): every card as Markdown, ready to paste into
+  a ticket or wiki.
+- **Graph export** (`out/graph.gexf`, `graph.graphml`): open it in Gephi or Cytoscape with
+  cluster, flag, profile and per-signal edge attributes. See the
+  [Gephi recipe](docs/data-format.md#opening-the-graph-in-gephi).
 
-Screenshots are regenerated with `pip install -e '.[screenshots]' && playwright install chromium && make screenshots`.
+<details>
+<summary><b>Evidence card in the dashboard</b></summary>
+
+![Cluster evidence card with activity timeline and creation-date histogram](docs/img/cluster_card.png)
+
+</details>
+
+## Bring your own data
+
+SwarmTrace runs on any export that has two CSVs:
+
+- `accounts.csv`: `account_id, username, display_name, created_at, followers, following, bio, default_profile_image`
+- `posts.csv`: `post_id, account_id, timestamp, text, hashtags, urls, repost_of`
+
+```bash
+swarmtrace validate --data my-export      # schema + sanity checks
+swarmtrace analyze  --data my-export --out out/my-export
+swarmtrace report   --data my-export --out out/my-export
+```
+
+See [docs/data-format.md](docs/data-format.md) for column types, the optional ground-truth
+file and every output artefact. Tune thresholds with a YAML override (`-c my.yaml`), merged
+over [`config/default.yaml`](config/default.yaml).
+
+## Project structure
+
+```
+swarmtrace/
+├── config/default.yaml            # every weight, threshold and generator size
+├── src/swarmtrace/
+│   ├── generate.py                # synthetic world + planted campaigns + hard negatives
+│   ├── signals/                   # temporal · content (MinHash LSH) · entities · profile
+│   ├── graph.py                   # edge fusion + seeded Louvain
+│   ├── scoring.py                 # cluster scores + evidence cards
+│   ├── pipeline.py                # detect() orchestration + artefact writing
+│   ├── explain.py                 # per-account explanations
+│   ├── evaluate.py                # P/R/F1, ablation, threshold sweeps
+│   ├── benchmark.py               # held-out seed robustness
+│   ├── export.py                  # Markdown briefing, GEXF / GraphML
+│   ├── report.py                  # self-contained HTML report
+│   ├── schema.py · io.py · config.py
+│   └── cli.py                     # Typer CLI with rich output
+├── dashboard/app.py               # Streamlit dashboard (6 tabs)
+├── tests/                         # 43 tests: determinism, signals, hard negatives, E2E, CLI
+├── scripts/                       # screenshots + demo GIF, brand assets
+├── data/sample/                   # committed seed-42 sample (4.4 MB)
+├── docs/                          # methodology, evaluation, data format, CLI, images
+├── Dockerfile · docker-compose.yml · Makefile
+└── .github/                       # CI matrix, Pages, Dependabot, issue/PR templates
+```
 
 ## Limitations & ethics
 
@@ -293,35 +383,31 @@ Screenshots are regenerated with `pip install -e '.[screenshots]' && playwright 
 - Streaming ingestion with incremental MinHash LSH and windowed co-action counting.
 - A multi-scale temporal signal (minutes to hours) for slower, burst-style campaigns.
 
-## Project structure
+## Contributing
 
-```
-swarmtrace/
-├── pyproject.toml · Makefile · Dockerfile · docker-compose.yml · LICENSE
-├── config/default.yaml            # every weight, threshold and generator size
-├── src/swarmtrace/
-│   ├── config.py                  # typed dataclass config (mirrors default.yaml)
-│   ├── schema.py · io.py          # CSV schema, Dataset, (de)serialisation
-│   ├── generate.py                # synthetic world + planted campaigns + hard negatives
-│   ├── signals/
-│   │   ├── temporal.py            # sliding-window co-actions
-│   │   ├── content.py             # char-shingle MinHash LSH near-duplicates
-│   │   ├── entities.py            # IDF inverted index over hashtags/URLs
-│   │   └── profile.py             # per-account suspicion + components
-│   ├── graph.py                   # edge fusion + seeded Louvain
-│   ├── scoring.py                 # cluster scores + evidence cards
-│   ├── pipeline.py                # detect() orchestration + artefact writing
-│   ├── evaluate.py                # P/R/F1, per-campaign recall, ablation
-│   ├── report.py                  # self-contained HTML report (pyvis)
-│   └── cli.py                     # Typer CLI with rich output
-├── dashboard/app.py               # Streamlit dashboard
-├── scripts/                       # screenshot capture, held-out seed robustness
-├── tests/                         # pytest: determinism, signals, hard negatives, E2E, CLI
-├── data/sample/                   # committed seed-42 sample (4.4 MB)
-├── docs/img/                      # screenshots
-└── .github/workflows/ci.yml       # ruff, pytest + run-all, docker build
+Contributions are welcome: new signals, better explanations, evaluation rigour and docs. Please
+read [CONTRIBUTING.md](CONTRIBUTING.md) first. In short, use synthetic data only, never let
+detection code read labels, and never invent numbers. Run `make lint test demo` before opening
+a PR, and report `swarmtrace benchmark` for any change that touches detection.
+
+Please also read the [Code of Conduct](CODE_OF_CONDUCT.md) and the
+[Security Policy](SECURITY.md). Release notes are in the [Changelog](CHANGELOG.md).
+
+## Citation
+
+If SwarmTrace helps your research or teaching, please cite it. GitHub shows a *Cite this
+repository* button generated from [CITATION.cff](CITATION.cff).
+
+```bibtex
+@software{swarmtrace,
+  title   = {SwarmTrace: explainable detection of coordinated inauthentic behaviour},
+  author  = {{SwarmTrace contributors}},
+  year    = {2026},
+  version = {0.2.0},
+  url     = {https://github.com/<USER>/swarmtrace}
+}
 ```
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). All names, places and organisations in the synthetic data are fictional.
