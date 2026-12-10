@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="SwarmTrace logo">
+  <rect width="256" height="256" rx="56" fill="#0f1115"/>
+  <rect x="4" y="4" width="248" height="248" rx="52" fill="none" stroke="#2a2f38" stroke-width="2"/>
+  <g>
+    <line x1="199.8" y1="169.5" x2="128.0" y2="210.9" stroke="#e8eaed" stroke-opacity="0.35" stroke-width="6.9"/>
+    <line x1="128.0" y1="128.0" x2="199.8" y2="169.5" stroke="#338ced" stroke-opacity="0.8" stroke-width="8.1"/>
+    <line x1="128.0" y1="210.9" x2="56.2" y2="169.5" stroke="#e8eaed" stroke-opacity="0.35" stroke-width="6.9"/>
+    <line x1="128.0" y1="128.0" x2="128.0" y2="210.9" stroke="#e76624" stroke-opacity="0.8" stroke-width="8.1"/>
+    <line x1="56.2" y1="169.5" x2="56.2" y2="86.5" stroke="#e8eaed" stroke-opacity="0.35" stroke-width="6.9"/>
+    <line x1="128.0" y1="128.0" x2="56.2" y2="169.5" stroke="#00a888" stroke-opacity="0.8" stroke-width="8.1"/>
+    <line x1="56.2" y1="86.5" x2="128.0" y2="45.1" stroke="#e8eaed" stroke-opacity="0.35" stroke-width="6.9"/>
+    <line x1="128.0" y1="128.0" x2="56.2" y2="86.5" stroke="#338ced" stroke-opacity="0.8" stroke-width="8.1"/>
+    <line x1="128.0" y1="45.1" x2="199.8" y2="86.5" stroke="#e8eaed" stroke-opacity="0.35" stroke-width="6.9"/>
+    <line x1="128.0" y1="128.0" x2="128.0" y2="45.1" stroke="#e76624" stroke-opacity="0.8" stroke-width="8.1"/>
+    <line x1="199.8" y1="86.5" x2="199.8" y2="169.5" stroke="#e8eaed" stroke-opacity="0.35" stroke-width="6.9"/>
+    <line x1="128.0" y1="128.0" x2="199.8" y2="86.5" stroke="#00a888" stroke-opacity="0.8" stroke-width="8.1"/>
+    <circle cx="199.8" cy="169.5" r="19.6" fill="#338ced" stroke="#0f1115" stroke-width="5.8"/>
+    <circle cx="128.0" cy="210.9" r="19.6" fill="#e76624" stroke="#0f1115" stroke-width="5.8"/>
+    <circle cx="56.2" cy="169.5" r="19.6" fill="#00a888" stroke="#0f1115" stroke-width="5.8"/>
+    <circle cx="56.2" cy="86.5" r="19.6" fill="#338ced" stroke="#0f1115" stroke-width="5.8"/>
+    <circle cx="128.0" cy="45.1" r="19.6" fill="#e76624" stroke="#0f1115" stroke-width="5.8"/>
+    <circle cx="199.8" cy="86.5" r="19.6" fill="#00a888" stroke="#0f1115" stroke-width="5.8"/>
+    <circle cx="128.0" cy="128.0" r="30.0" fill="#e8eaed" stroke="#0f1115" stroke-width="6.9"/>
+  </g>
+</svg>

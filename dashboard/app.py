@@ -441,7 +441,7 @@ with tabs[3]:
             x="value",
             y="component",
             orientation="h",
-            range_x=[0, 1.05],
+            range_x=[0, 1.15],
             title="Profile components",
             text="value",
         )
@@ -577,7 +577,7 @@ with tabs[5]:
                 y="campaign",
                 orientation="h",
                 text="recall",
-                range_x=[0, 1.05],
+                range_x=[0, 1.15],
                 title="Per-campaign recall",
                 hover_data={"detected": True, "accounts": True},
             )
@@ -621,19 +621,23 @@ with tabs[5]:
             opacity=0.08,
             line_width=0,
             annotation_text="F1 within 0.01 of best",
-            annotation_position="bottom left",
+            annotation_position="top left",
             annotation_font_color=MUTED,
         )
-        fig.add_vline(
+        fig.add_shape(
+            type="line", x0=tau, x1=tau, y0=0, y1=1.03, line={"dash": "dot", "color": INK}
+        )
+        fig.add_annotation(
             x=tau,
-            line_dash="dot",
-            line_color=INK,
-            annotation_text=f"current τ = {tau:.2f}",
-            annotation_position="top right",
-            annotation_font_color=INK,
+            y=0.03,
+            text=f"current τ = {tau:.2f}",
+            showarrow=False,
+            xanchor="left",
+            xshift=4,
+            font={"color": INK},
         )
         fig.update_layout(legend_title_text="", hovermode="x unified")
-        fig.update_yaxes(range=[0, 1.05])
+        fig.update_yaxes(range=[0, 1.14], tickvals=[0, 0.2, 0.4, 0.6, 0.8, 1])
         st.plotly_chart(style_fig(fig, 340), use_container_width=True)
         st.markdown(
             "**Ablation** (signals computed once; fusion, clustering and scoring "

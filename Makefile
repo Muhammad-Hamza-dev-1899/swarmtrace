@@ -1,7 +1,7 @@
 PYTHON ?= python
 SEED ?= 42
 
-.PHONY: help install lint format test demo benchmark sweep export dashboard docker docker-pipeline sample screenshots demo-gif clean
+.PHONY: help install lint format test demo benchmark sweep export dashboard docker docker-pipeline sample screenshots demo-gif brand clean
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -49,8 +49,11 @@ sample:  ## Regenerate the committed seed-42 sample (smaller world, < 5 MB)
 screenshots:  ## Capture dashboard screenshots into docs/img (needs playwright)
 	$(PYTHON) scripts/capture_screenshots.py
 
-demo-gif:  ## Record docs/img/demo.gif from the running dashboard (needs playwright + pillow)
-	$(PYTHON) scripts/record_demo.py
+demo-gif:  ## Screenshots + docs/img/demo.gif (needs playwright + pillow)
+	$(PYTHON) scripts/capture_screenshots.py --gif
+
+brand:  ## Regenerate logo, banner and social preview in docs/img
+	$(PYTHON) scripts/make_brand_assets.py --png
 
 clean:  ## Remove build and run artefacts
 	rm -rf out .pytest_cache .ruff_cache build dist src/*.egg-info
