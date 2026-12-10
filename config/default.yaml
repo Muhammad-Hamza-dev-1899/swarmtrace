@@ -1,0 +1,86 @@
+# SwarmTrace default configuration.
+# Every weight, threshold and generator size lives here. The dataclass defaults in
+# src/swarmtrace/config.py mirror this file exactly (a test keeps them in sync).
+
+generator:
+  seed: 42
+  start: "2026-03-01T00:00:00Z"   # window start (UTC)
+  days: 14                        # observation window length
+  tz_offset_hours: 5.0            # Asia/Karachi (UTC+5, no DST) for the diurnal curve
+  n_organic: 2000                 # ordinary accounts
+  n_power_users: 25               # hard negative: very active organic accounts
+  n_spike: 300                    # hard negative: organic accounts in a breaking-news spike
+  organic_rate_median: 0.45       # median posts/day for an organic account (lognormal)
+  organic_rate_sigma: 1.0
+  power_user_posts_min: 150
+  power_user_posts_max: 400
+  organic_repost_prob: 0.2        # share of organic actions that are reposts
+  repost_delay_median_min: 25.0   # organic repost delay (lognormal, minutes)
+  repost_delay_sigma: 1.3
+  spike_hours: 4.0
+  n_amplifier: 60
+  n_amplifier_seeds: 4            # organic accounts whose posts the amplifiers boost
+  amplifier_events: 24
+  amplifier_participation: 0.75   # mean per-member participation (Beta-distributed)
+  amplifier_max_spread_s: 40.0
+  amplifier_sloppy_prob: 0.08     # share of amplifier reposts delayed by minutes
+  amplifier_repurposed_frac: 0.2  # older, ordinary-looking accounts in the network
+  n_copypasta: 40
+  copypasta_waves: 6
+  copypasta_participation: 0.85
+  copypasta_stagger_min: 15.0
+  n_hijack: 50
+  hijack_bursts: 8
+  hijack_participation: 0.8
+  hijack_links_per_burst: 6
+  hijack_organic_adopters: 30     # organic accounts that pick up the hashtag / a link
+  campaign_noise_posts: 8.0       # mean organic-looking posts per campaign account
+  campaign_propensity_concentration: 5.0  # Beta concentration of per-member participation
+
+signals:
+  temporal:
+    window_seconds: 30            # co-action window (sliding, adjacent buckets handled)
+    min_co_actions: 3
+    max_target_account_fraction: 0.05   # hashtags/urls used by more accounts are "popular"
+    max_window_accounts: 150      # skip windows crowded by more accounts than this
+  content:
+    shingle_size: 5
+    num_perm: 128
+    threshold: 0.7                # Jaccard threshold for near-duplicates
+    min_chars: 30                 # skip very short normalised texts
+    min_dup_pairs: 2              # min near-duplicate post pairs for an edge
+    saturation: 3.0               # pairs needed for ~63% of full weight
+  entities:
+    max_account_fraction: 0.05    # ignore entities used by more accounts than this
+    min_shared: 2
+    saturation: 6.0               # shared rare entities needed for full weight
+  profile:
+    weights:
+      creation_burst: 0.30
+      username_pattern: 0.20
+      default_image: 0.15
+      follower_ratio: 0.20
+      account_age: 0.15
+    burst_z_full: 10.0            # creation-day z-score that maps to 1.0
+    new_account_days: 365.0       # accounts younger than this get an age signal
+
+graph:
+  weights:
+    temporal: 1.0
+    content: 1.0
+    entities: 1.0
+  edge_threshold: 0.15
+  resolution: 1.0
+  seed: 42
+
+scoring:
+  weights:
+    mean_edge_weight: 0.25
+    density: 0.25
+    temporal_fraction: 0.10
+    profile: 0.20
+    size: 0.20
+  strong_temporal: 0.3            # an edge counts as "strongly synchronised" above this
+  size_ref: 50                    # cluster size that saturates the size factor
+  min_size: 5
+  tau: 0.38
