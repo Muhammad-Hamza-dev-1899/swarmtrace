@@ -10,7 +10,7 @@
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for security problems. Instead, use
-[GitHub private vulnerability reporting](https://github.com/<USER>/swarmtrace/security/advisories/new)
+[GitHub private vulnerability reporting](https://github.com/Muhammad-Hamza-dev-1899/swarmtrace/security/advisories/new)
 and include:
 
 - the affected version or commit,

@@ -45,6 +45,6 @@ All notable changes to this project are documented here. The format follows
 - Typer CLI, self-contained HTML report, Streamlit dashboard, Docker image and compose
   services, and CI.
 
-[Unreleased]: https://github.com/<USER>/swarmtrace/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/<USER>/swarmtrace/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/<USER>/swarmtrace/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Muhammad-Hamza-dev-1899/swarmtrace/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Muhammad-Hamza-dev-1899/swarmtrace/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Muhammad-Hamza-dev-1899/swarmtrace/releases/tag/v0.1.0

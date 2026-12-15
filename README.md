@@ -4,8 +4,8 @@
 
 <h3>Find bot and sock-puppet networks, and show the analyst exactly why each one was flagged.</h3>
 
-[![CI](https://github.com/<USER>/swarmtrace/actions/workflows/ci.yml/badge.svg)](https://github.com/<USER>/swarmtrace/actions/workflows/ci.yml)
-[![Report](https://github.com/<USER>/swarmtrace/actions/workflows/pages.yml/badge.svg)](https://<USER>.github.io/swarmtrace/)
+[![CI](https://github.com/Muhammad-Hamza-dev-1899/swarmtrace/actions/workflows/ci.yml/badge.svg)](https://github.com/Muhammad-Hamza-dev-1899/swarmtrace/actions/workflows/ci.yml)
+[![Report](https://github.com/Muhammad-Hamza-dev-1899/swarmtrace/actions/workflows/pages.yml/badge.svg)](https://Muhammad-Hamza-dev-1899.github.io/swarmtrace/)
 [![Python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab?logo=python&logoColor=white)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-00a888)](LICENSE)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -13,7 +13,7 @@
 [![F1 0.997](https://img.shields.io/badge/F1%20(seed%2042)-0.997-338ced)](docs/evaluation.md)
 [![Held-out F1 0.975](https://img.shields.io/badge/held--out%20F1-0.975-338ced)](docs/evaluation.md#held-out-seeds)
 
-[**Quickstart**](#quickstart) · [**Live report**](https://<USER>.github.io/swarmtrace/) · [**How it works**](docs/methodology.md) · [**Results**](docs/evaluation.md) · [**CLI**](docs/cli.md) · [**Contributing**](CONTRIBUTING.md)
+[**Quickstart**](#quickstart) · [**Live report**](https://Muhammad-Hamza-dev-1899.github.io/swarmtrace/) · [**How it works**](docs/methodology.md) · [**Results**](docs/evaluation.md) · [**CLI**](docs/cli.md) · [**Contributing**](CONTRIBUTING.md)
 
 <img src="docs/img/demo.gif" alt="Tour of the SwarmTrace dashboard: overview, network, evidence cards, account investigation, timeline and evaluation" width="92%">
 
@@ -104,7 +104,7 @@ docker compose up --build
 **Local install (Python 3.11 or 3.12):**
 
 ```bash
-git clone https://github.com/<USER>/swarmtrace.git && cd swarmtrace
+git clone https://github.com/Muhammad-Hamza-dev-1899/swarmtrace.git && cd swarmtrace
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e '.[dev]'
 
@@ -308,7 +308,7 @@ machine-readable output.
   Timeline (account × hour heatmap) and Evaluation (metrics, live τ sweep, ablation).
 - **HTML report** (`out/report.html`): one offline file with KPIs, the interactive network,
   every evidence card and the evaluation tables. CI publishes it to
-  [GitHub Pages](https://<USER>.github.io/swarmtrace/) on every push to `main`.
+  [GitHub Pages](https://Muhammad-Hamza-dev-1899.github.io/swarmtrace/) on every push to `main`.
 - **Analyst briefing** (`out/evidence_cards.md`): every card as Markdown, ready to paste into
   a ticket or wiki.
 - **Graph export** (`out/graph.gexf`, `graph.graphml`): open it in Gephi or Cytoscape with
@@ -404,7 +404,7 @@ repository* button generated from [CITATION.cff](CITATION.cff).
   author  = {{SwarmTrace contributors}},
   year    = {2026},
   version = {0.2.0},
-  url     = {https://github.com/<USER>/swarmtrace}
+  url     = {https://github.com/Muhammad-Hamza-dev-1899/swarmtrace}
 }
 ```
 

@@ -22,7 +22,7 @@ welcome.
 ## Development setup
 
 ```bash
-git clone https://github.com/<USER>/swarmtrace.git
+git clone https://github.com/Muhammad-Hamza-dev-1899/swarmtrace.git
 cd swarmtrace
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e '.[dev]'

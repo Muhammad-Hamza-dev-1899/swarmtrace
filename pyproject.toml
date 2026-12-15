@@ -43,11 +43,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/<USER>/swarmtrace"
-Documentation = "https://github.com/<USER>/swarmtrace/tree/main/docs"
-Issues = "https://github.com/<USER>/swarmtrace/issues"
-Changelog = "https://github.com/<USER>/swarmtrace/blob/main/CHANGELOG.md"
-"Live report" = "https://<USER>.github.io/swarmtrace/"
+Homepage = "https://github.com/Muhammad-Hamza-dev-1899/swarmtrace"
+Documentation = "https://github.com/Muhammad-Hamza-dev-1899/swarmtrace/tree/main/docs"
+Issues = "https://github.com/Muhammad-Hamza-dev-1899/swarmtrace/issues"
+Changelog = "https://github.com/Muhammad-Hamza-dev-1899/swarmtrace/blob/main/CHANGELOG.md"
+"Live report" = "https://Muhammad-Hamza-dev-1899.github.io/swarmtrace/"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "pre-commit>=3.5"]
